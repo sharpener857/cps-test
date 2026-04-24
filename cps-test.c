@@ -1,15 +1,18 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include <gtk/gtk.h>
 #include <time.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <inttypes.h>
+#include <stdarg.h>
 
-#define DURATION 10
+#include "cps_core.h"
 
-static int64_t  g_clicks  = 0;
-static double   g_start   = 0.0;
-static int      g_running = 0;
-static int      g_done    = 0;
-static double   g_best    = 0.0;
+#define DURATION 10.0
+
+static CpsTest g_test;
+static int g_rendered_done = 0;
 
 static GtkWidget *w_zone;
 static GtkWidget *w_big;
@@ -18,14 +21,25 @@ static GtkWidget *w_clicks_val;
 static GtkWidget *w_cps_val;
 static GtkWidget *w_best_val;
 
+static double now_seconds(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
 static void set_bg(GtkWidget *w, const char *hex) {
-    GtkCssProvider *p = gtk_css_provider_new();
+    GtkCssProvider *p = g_object_get_data(G_OBJECT(w), "cps-bg-provider");
     char css[64];
+
+    if (!p) {
+        p = gtk_css_provider_new();
+        gtk_style_context_add_provider(gtk_widget_get_style_context(w),
+            GTK_STYLE_PROVIDER(p), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        g_object_set_data_full(G_OBJECT(w), "cps-bg-provider", p, g_object_unref);
+    }
+
     snprintf(css, sizeof(css), "* { background-color: %s; }", hex);
     gtk_css_provider_load_from_data(p, css, -1, NULL);
-    gtk_style_context_add_provider(gtk_widget_get_style_context(w),
-        GTK_STYLE_PROVIDER(p), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    g_object_unref(p);
 }
 
 static void markup(GtkWidget *lbl, const char *font, const char *fg,
@@ -46,10 +60,8 @@ static void markup_raw(GtkWidget *lbl, const char *fmt, ...) {
 }
 
 static void do_reset(void) {
-    g_clicks  = 0;
-    g_start   = 0.0;
-    g_running = 0;
-    g_done    = 0;
+    cps_reset(&g_test);
+    g_rendered_done = 0;
 
     set_bg(w_zone, "#1a1a1a");
     markup(w_big, "monospace bold 28", "#f1f5f9", "Click to start");
@@ -60,56 +72,55 @@ static void do_reset(void) {
 
 static gboolean on_click(GtkWidget *w, GdkEventButton *ev, gpointer d) {
     (void)w; (void)ev; (void)d;
-    if (g_done) { do_reset(); return TRUE; }
+    int was_running = g_test.running;
+    int was_done = g_test.done;
 
-    if (!g_running) {
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        g_start   = ts.tv_sec + ts.tv_nsec / 1e9;
-        g_running = 1;
+    cps_record_click(&g_test, now_seconds());
+    if (g_test.running) {
+        g_rendered_done = 0;
+    }
+
+    if (!was_running || was_done) {
         set_bg(w_zone, "#1e1230");
     }
-    g_clicks++;
     return TRUE;
 }
 
 static gboolean tick(gpointer d) {
     (void)d;
-    if (!g_running || g_done) return G_SOURCE_CONTINUE;
+    if (!g_test.running && (!g_test.done || g_rendered_done)) {
+        return G_SOURCE_CONTINUE;
+    }
 
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    double now     = ts.tv_sec + ts.tv_nsec / 1e9;
-    double elapsed = now - g_start;
-    double remain  = DURATION - elapsed;
-    double cps     = elapsed > 0.0 ? g_clicks / elapsed : 0.0;
+    double now     = now_seconds();
+    cps_update(&g_test, now);
+    double remain  = cps_remaining(&g_test, now);
+    double cps     = cps_live_cps(&g_test, now);
     char   buf[64];
 
-    snprintf(buf, sizeof(buf), "%ld", (long)g_clicks);
+    snprintf(buf, sizeof(buf), "%" PRId64, g_test.clicks);
     gtk_label_set_text(GTK_LABEL(w_clicks_val), buf);
     snprintf(buf, sizeof(buf), "%.1f", cps);
     gtk_label_set_text(GTK_LABEL(w_cps_val), buf);
 
-    if (remain > 0.0) {
+    if (g_test.running) {
         markup_raw(w_big,
             "<span font='monospace bold 28' foreground='#7c3aed'>%.1fs</span>", remain);
         markup_raw(w_sub,
-            "<span font='monospace 13' foreground='#f1f5f9'>%ld clicks  \xe2\x80\xa2  %.1f CPS</span>",
-            (long)g_clicks, cps);
+            "<span font='monospace 13' foreground='#f1f5f9'>%" PRId64 " clicks  \xe2\x80\xa2  %.1f CPS</span>",
+            g_test.clicks, cps);
     } else {
-        g_done    = 1;
-        g_running = 0;
-        if (cps > g_best) {
-            g_best = cps;
-            markup_raw(w_best_val,
-                "<span font='monospace bold 20' foreground='#22c55e'>%.1f</span>", cps);
-        }
+        g_rendered_done = 1;
+        markup_raw(w_best_val,
+            "<span font='monospace bold 20' foreground='#22c55e'>%.1f</span>",
+            g_test.best_cps);
         set_bg(w_zone, "#0d1f0d");
         markup_raw(w_big,
-            "<span font='monospace bold 28' foreground='#22c55e'>%.1f CPS</span>", cps);
+            "<span font='monospace bold 28' foreground='#22c55e'>%.1f CPS</span>",
+            g_test.final_cps);
         markup_raw(w_sub,
-            "<span font='monospace 13' foreground='#f1f5f9'>%ld clicks in %ds  \xe2\x80\xa2  click to retry</span>",
-            (long)g_clicks, DURATION);
+            "<span font='monospace 13' foreground='#f1f5f9'>%" PRId64 " clicks in %.0fs  \xe2\x80\xa2  click to retry</span>",
+            g_test.clicks, g_test.duration);
     }
     return G_SOURCE_CONTINUE;
 }
@@ -137,6 +148,7 @@ static GtkWidget *stat_block(GtkWidget *bar, const char *label, const char *init
 
 int main(int argc, char **argv) {
     gtk_init(&argc, &argv);
+    cps_init(&g_test, DURATION);
 
     GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(win), "CPS Test");
