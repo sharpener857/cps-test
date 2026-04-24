@@ -1,17 +1,40 @@
 # cps-test
 
-A native CPS (clicks per second) tester that accurately handles 1000+ CPS.
+A CPS (clicks per second) tester experiment.
 
-## Current implementation
+## Zig implementation
 
-`cps-test.c` — GTK3/C, Linux only. Uses `clock_gettime(CLOCK_MONOTONIC)` for precision and `GDK_BUTTON_PRESS_MASK` with minimal click-handler overhead so the measurement doesn't interfere with the counting.
+This branch starts the Zig rewrite with the measurement code first:
 
-### Build
+- `src/core.zig` contains the timing and click-counting state machine.
+- `src/main.zig` is a small terminal runner for manually exercising the core.
+- `build.zig` wires the executable and unit tests.
+
+The core uses a fixed deadline for each run. Inputs received after the deadline
+are rejected, and final CPS is calculated from accepted inputs divided by the
+configured duration.
+
+### Test
 
 ```sh
-gcc cps-test.c -o cps-test $(pkg-config --cflags --libs gtk+-3.0) && ./cps-test
+zig test src/core.zig
 ```
 
-## Planned: Zig + Capy rewrite
+### Run
 
-The goal is a cross-platform rewrite in [Zig](https://ziglang.org/) using [Capy](https://github.com/capy-ui/capy) for native GUI on Linux and Windows (macOS planned). Cross-compile to all targets from a single machine with `zig build`.
+```sh
+zig build run
+```
+
+The terminal runner counts Enter presses. It is useful for validating the
+measurement behavior, but it is not a replacement for a real mouse GUI.
+
+## GUI plan
+
+The original plan mentioned [Capy](https://github.com/capy-ui/capy). Capy
+currently targets Zig 0.14.1 and its README says it is not ready for production
+because breaking changes are still happening. The GUI should be added after the
+measurement core is stable and the UI dependency is pinned.
+
+Until then, avoid claiming this accurately handles high CPS without a repeatable
+test harness that proves it.
