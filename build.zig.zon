@@ -1,5 +1,5 @@
 .{
-    .name = .cps_test,
+    .name = .cps_tester,
     .fingerprint = 0x19e02e7f1057cda5,
     .version = "0.1.0",
     .paths = .{"."},
