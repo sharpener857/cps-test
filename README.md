@@ -1,17 +1,42 @@
-# cps-test
+# cps-tester
 
-A native CPS (clicks per second) tester that accurately handles 1000+ CPS.
+High-precision CPS (clicks per second) tester — handles 1000+ CPS accurately.
+Written in [Zig](https://ziglang.org/) with [Capy](https://github.com/capy-ui/capy) for native cross-platform GUI.
 
-## Current implementation
+## Download
 
-`cps-test.c` — GTK3/C, Linux only. Uses `clock_gettime(CLOCK_MONOTONIC)` for precision and `GDK_BUTTON_PRESS_MASK` with minimal click-handler overhead so the measurement doesn't interfere with the counting.
+Grab a pre-built binary from [Releases](https://github.com/sharpener857/cps-tester/releases/latest):
 
-### Build
+| Platform | File |
+|----------|------|
+| Linux (x86_64) | `cps-test` |
+| Windows (x86_64) | `cps-test.exe` ⚠️ |
+
+> **Windows note:** The exe compiles and launches but renders a blank window — Capy's Win32 drawing backend is pre-alpha. Linux is fully functional.
+
+## How it works
+
+1. Click anywhere in the click zone to start a 10-second countdown
+2. Click as fast as you can
+3. See your final CPS and how it compares to your session best
+4. Click **RESET** (or anywhere in the zone after the test ends) to go again
+
+## Features
+
+- Mousedown detection — registers on press, not release, for maximum accuracy
+- Atomic click counter — no clicks lost under extreme load
+- Nanosecond-precision timing via `std.time.Timer`
+- 60 fps tick loop for live CPS readout during the test
+- Dark theme, single-canvas UI (no toolkit theming surprises)
+- Session best tracking
+
+## Build from source
+
+Requires [Zig 0.14.x](https://ziglang.org/download/) and GTK4 dev libraries on Linux.
 
 ```sh
-gcc cps-test.c -o cps-test $(pkg-config --cflags --libs gtk+-3.0) && ./cps-test
+zig build                                                          # Linux
+zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseSafe      # Windows cross-compile
 ```
 
-## Planned: Zig + Capy rewrite
-
-The goal is a cross-platform rewrite in [Zig](https://ziglang.org/) using [Capy](https://github.com/capy-ui/capy) for native GUI on Linux and Windows (macOS planned). Cross-compile to all targets from a single machine with `zig build`.
+The Capy dependency is fetched automatically via `build.zig.zon`.
