@@ -1,0 +1,12 @@
+.{
+    .name = .cps_test,
+    .fingerprint = 0x19e02e7f1057cda5,
+    .version = "0.1.0",
+    .paths = .{"."},
+    .dependencies = .{
+        .capy = .{
+            .url = "git+https://github.com/capy-ui/capy#7c3023fa79e4d2a72c51577f95d066fb6cbfef31",
+            .hash = "capy-0.4.1-kru7R0PW3QVTOpqFEgPi71hgn82drM0T1YoEKffnkeJ3",
+        },
+    },
+}
