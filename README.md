@@ -35,8 +35,8 @@ Grab a pre-built binary from [Releases](https://github.com/sharpener857/cps-test
 Requires [Zig 0.14.x](https://ziglang.org/download/) and GTK4 dev libraries on Linux.
 
 ```sh
-zig build                                                          # Linux
-zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseSafe      # Windows cross-compile
+zig build -Doptimize=ReleaseSafe                                              # Linux
+zig build -Dtarget=x86_64-windows-gnu -Doptimize=ReleaseSafe                 # Windows cross-compile
 ```
 
 The Capy dependency is fetched automatically via `build.zig.zon`.
