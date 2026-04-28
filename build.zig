@@ -8,12 +8,12 @@ pub fn build(b: *std.Build) !void {
     const capy_dep = b.dependency("capy", .{
         .target = target,
         .optimize = optimize,
-        .app_name = @as([]const u8, "cps-test"),
+        .app_name = @as([]const u8, "cps-tester"),
     });
     const capy_mod = capy_dep.module("capy");
 
     const exe = b.addExecutable(.{
-        .name = "cps-test",
+        .name = "cps-tester",
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
