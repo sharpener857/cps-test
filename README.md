@@ -9,8 +9,8 @@ Grab a pre-built binary from [Releases](https://github.com/sharpener857/cps-test
 
 | Platform | File |
 |----------|------|
-| Linux (x86_64) | `cps-test` |
-| Windows (x86_64) | `cps-test.exe` ⚠️ |
+| Linux (x86_64) | `cps-tester` |
+| Windows (x86_64) | `cps-tester.exe` ⚠️ |
 
 > **Windows note:** The exe compiles and launches but renders a blank window — Capy's Win32 drawing backend is pre-alpha. Linux is fully functional.
 
